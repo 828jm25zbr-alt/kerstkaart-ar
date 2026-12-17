@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kerstkaart AR</title>
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #000;
+    }
+    #overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      text-align: center;
+      color: #fff;
+      background: rgba(15, 20, 28, 0.92);
+    }
+    #start-btn {
+      padding: 14px 28px;
+      font-size: 18px;
+      font-weight: 600;
+      border: none;
+      border-radius: 999px;
+      background: #c83e37;
+      color: #fff;
+      cursor: pointer;
+    }
+    #hint {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 999;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      display: none;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="overlay">
+    <h2>Interactieve Kerstkaart AR</h2>
+    <p>Richt je camera op de kaart nadat je op Start hebt getikt.<br />(Laden met muziek kan even duren.)</p>
+    <button id="start-btn" type="button">Start AR &amp; Geluid</button>
+  </div>
+
+  <div id="hint">Richt de camera op de kerstkaart...</div>
+
+  <a-scene
+    id="ar-scene"
+    mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no;"
+    color-space="sRGB"
+    embedded
+    renderer="colorManagement: true, physicallyCorrectLights: true"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false"
+  >
+    <a-assets>
+      <video
+        id="kerst-video"
+        src="./kerstkaart.mp4"
+        preload="auto"
+        loop="true"
+        playsinline
+        webkit-playsinline
+        crossorigin="anonymous"
+      ></video>
+    </a-assets>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <a-entity id="target-entity" mindar-image-target="targetIndex: 0">
+      <!-- Vierkante kaart: 1654 x 1654 -> hoogte/breedte verhouding is 1 -->
+      <a-plane
+        src="#kerst-video"
+        position="0 0 0"
+        height="1"
+        width="1"
+        rotation="0 0 0"
+      ></a-plane>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    const startBtn = document.getElementById("start-btn");
+    const overlay = document.getElementById("overlay");
+    const hint = document.getElementById("hint");
+    const sceneEl = document.getElementById("ar-scene");
+    const targetEntity = document.getElementById("target-entity");
+    const videoEl = document.getElementById("kerst-video");
+
+    let arStarted = false;
+
+    startBtn.addEventListener("click", async () => {
+      try {
+        overlay.style.display = "none";
+        hint.style.display = "block";
+
+        // Ontgrendel audio/video op mobiel bij de gebruikersklik
+        videoEl.muted = false;
+        videoEl.load();
+
+        const mindarSystem = sceneEl.systems["mindar-image-system"];
+        if (!arStarted && mindarSystem) {
+          await mindarSystem.start();
+          arStarted = true;
+        }
+      } catch (err) {
+        console.error(err);
+        overlay.style.display = "flex";
+        alert("Camera kon niet starten. Controleer of je toestemming hebt gegeven voor de camera en of de pagina via HTTPS draait.");
+      }
+    });
+
+    targetEntity.addEventListener("targetFound", () => {
+      hint.style.display = "none";
+      videoEl.muted = false;
+      videoEl.play().catch((e) => console.log("Play wacht op interactie:", e));
+    });
+
+    targetEntity.addEventListener("targetLost", () => {
+      hint.style.display = "block";
+      videoEl.pause();
+    });
+  </script>
+</body>
+</html>
